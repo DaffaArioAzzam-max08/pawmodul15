@@ -9,6 +9,13 @@ use App\Models\Employee;
 use App\Models\Position;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use RealRashid\SweetAlert\Facades\Alert;
+use App\Exports\EmployeesExport;
+use Maatwebsite\Excel\Facades\Excel;
+use Barryvdh\DomPDF\Facade\Pdf;
+
+
+
 
 
 class EmployeeController extends Controller
@@ -19,15 +26,25 @@ class EmployeeController extends Controller
     public function index()
     {
         $pageTitle = 'Employee List';
- 
-        // ELOQUENT
-        $employees = Employee::all();
-
-        return view('employees.index', [
-            'pageTitle' => $pageTitle,
-            'employees' => $employees
-        ]);
+        
+        return view('employees.index', compact('pageTitle'));
     }
+
+    public function getData(Request $request)
+    {
+        $employees = Employee::with('position');
+
+        if ($request->ajax()) {
+            return datatables()->of($employees)
+                ->addIndexColumn()
+                ->addColumn('actions', function($employee) {
+                    return view('employees.actions', compact('employee'));
+                })
+                ->toJson();
+        }
+    }
+
+
 
     /**
      * Show the form for creating a new resource.
@@ -92,6 +109,8 @@ class EmployeeController extends Controller
     }
 
     $employee->save();
+
+    Alert::success('Added Successfully', 'Employee Data Added Successfully.');
 
     return redirect()->route('employees.index');
 }
@@ -174,6 +193,8 @@ class EmployeeController extends Controller
 
         $employee->save();
 
+        Alert::success('Changed Successfully', 'Employee Data Changed Successfully.');
+
         return redirect()->route('employees.index');
     }
 
@@ -184,6 +205,8 @@ class EmployeeController extends Controller
     {
         // ELOQUENT
         Employee::find($id)->delete();
+
+        Alert::success('Deleted Successfully', 'Employee Data Deleted Successfully.');
 
         return redirect()->route('employees.index');
 
@@ -206,5 +229,21 @@ class EmployeeController extends Controller
 
     abort(404);
     }
+
+    public function exportExcel()
+    {
+            return Excel::download(new EmployeesExport, 'employees.xlsx');
+    }
+
+    public function exportPdf()
+    {
+        $employees = Employee::all();
+
+        $pdf = Pdf::loadView('employees.export_pdf', compact('employees'));
+
+        return $pdf->download('employees.pdf');
+    }
+
+
 
 }
